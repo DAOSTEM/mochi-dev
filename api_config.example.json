@@ -1,0 +1,5 @@
+{
+  "api_key": "PUT-THE-PARENTS-KEY-HERE",
+  "base_url": "https://api.meta.ai/v1",
+  "model": "MODEL-NAME-FROM-dev.meta.ai"
+}
