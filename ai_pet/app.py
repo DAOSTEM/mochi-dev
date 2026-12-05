@@ -1,10 +1,10 @@
 import re, subprocess
 from .db import init_db, add_memory
-from .profiles import create_profile, list_profiles, load_profile
+from .profiles import create_profile, list_profiles, load_profile, clean_name
 from .learning import seed_vocab, math_game, logic_game, language_moment, progress
 from .chat import chat
 from .teach import teach_flow, quiz_flow, status_line
-from .voice import say, listen
+from .voice import say, listen, wants_quit, QuitRequested
 
 HELP = ("You can say: math, puzzle, word, chat, teach me, quiz me, or progress. "
         "Say goodbye to stop. Say shut down to turn me off.")
@@ -23,6 +23,8 @@ COMMANDS = [
     ("quiz",     ["quiz", "test", "8"]),
 ]
 
+MENU_WORDS = [k for _, keys in COMMANDS for k in keys if not k.isdigit()] + ["teach me", "quiz me"]
+
 def pick(text):
     t = text.lower()
     for cmd, keys in COMMANDS:
@@ -33,7 +35,7 @@ def pick(text):
 
 def shutdown_pi():
     say("Do you want me to turn off? Say yes.")
-    if "yes" in listen().lower():
+    if "yes" in listen(words=["yes", "no"]).lower():
         say("Goodbye! Turning off now.")
         subprocess.run(["sudo", "shutdown", "-h", "now"])
         return True
@@ -42,17 +44,26 @@ def shutdown_pi():
 
 def who_is_playing():
     profiles = list_profiles()
-    say("Hi! I am Mochi. What is your name?")
+    say("Hi! I am Mochi. What is your name? You can also say goodbye.")
     name = listen().strip()
     if name.lower() in ("", "skip"):
         say("I did not hear you. What is your name?")
         name = listen().strip()
+    if wants_quit(name):
+        raise QuitRequested()
+    name = clean_name(name)
     for p in profiles:
         if p["name"].lower() == name.lower():
             return p["id"]
     return create_profile(name or None)
 
 def run():
+    try:
+        play()
+    except QuitRequested:
+        say("Okay, goodbye! See you next time.")
+
+def play():
     init_db()
     print("="*48+"\n       MOCHI — your learning pet\n"+"="*48)
     child_id = who_is_playing()
@@ -66,7 +77,7 @@ def run():
     say(HELP)
     while True:
         say("What shall we do?")
-        cmd = pick(listen())
+        cmd = pick(listen(words=MENU_WORDS))
         if cmd == "quit":
             say("Bye for now! See you next time.")
             break

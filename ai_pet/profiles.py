@@ -1,17 +1,27 @@
 from .db import connect, now, add_memory
-from .voice import say, listen
+import re
+from .voice import say, listen, wants_quit, QuitRequested
 from .mathlocal import words_to_digits
 
 def ask(prompt):
     """Ask out loud; 'skip' or silence gives an empty answer."""
     say(prompt)
     value = listen().strip()
+    if wants_quit(value):
+        raise QuitRequested()
     return "" if value.lower() in ("skip", "") else value
+
+def clean_name(text):
+    """'hello my name is amy' -> 'Amy'"""
+    t = text.lower().strip(" .!?")
+    t = re.sub(r"^(hello|hi|hey)\b[ ,]*", "", t)
+    t = re.sub(r"^(my name is|i am|i'm|im|it's|its|call me|this is)\s+", "", t)
+    return t.strip().title()
 
 def create_profile(name=None):
     say("Let's get to know each other.")
     a = {}
-    a["name"] = name or ask("What should I call you?")
+    a["name"] = name or clean_name(ask("What should I call you?"))
     a["age"] = ask("How old are you? You can say skip.")
     a["favorite_color"] = ask("What's your favorite color?")
     a["favorite_animal"] = ask("What's your favorite animal?")
